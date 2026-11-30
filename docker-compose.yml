@@ -53,8 +53,6 @@ services:
   redis:
     image: redis:alpine
     restart: unless-stopped
-    ports:
-      - "6380:6379" # so that we can have SEA and IDEA on the same machine
     volumes:
       - idea_redis_data:/data
     command: redis-server --appendonly yes
