@@ -24,13 +24,11 @@ services:
   
   db:
     restart: "no"
-    ports:
-      - "5432:5432"
   
   frontend:
       image: python:3.11-alpine
       ports:
-        - "8000:8000"  # Changed from expose to ports for direct access if needed
+        - "127.0.0.1:8000:8000"  # Changed from expose to ports for direct access if needed
       volumes:
         - ./frontend:/app/frontend:delegated  # Added delegated for better performance
       working_dir: /app/frontend
@@ -43,7 +41,7 @@ services:
   nginx:
     image: nginx:alpine
     ports:
-      - "0.0.0.0:80:80"
+      - "127.0.0.1:80:80"
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
       - ./frontend:/app/frontend:ro,delegated  # Added delegated for better performance
@@ -53,9 +51,7 @@ services:
       - frontend
       
   redis:
-    image: redis:alpine
-    ports:
-      - "6379:6379"
+    image: redis@sha256:1273af45b299d2b8b60d0e400d90aa6c2c5b1794f01d6a7ca60ff3ba6e65efb5
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes
