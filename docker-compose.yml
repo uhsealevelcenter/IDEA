@@ -11,7 +11,7 @@ services:
         soft: 65535
         hard: 65535
     ports:
-      - "8002:8001" # so that we can have SEA and IDEA on the same machine
+      - "127.0.0.1:8002:8001" # so that we can have SEA and IDEA on the same machine
     env_file:
       - .env
     volumes:
@@ -48,10 +48,8 @@ services:
       - POSTGRES_DB=${POSTGRES_DB?Variable not set}
 
   redis:
-    image: redis:alpine
+    image: redis@sha256:1273af45b299d2b8b60d0e400d90aa6c2c5b1794f01d6a7ca60ff3ba6e65efb5
     restart: unless-stopped
-    ports:
-      - "127.0.0.1:6380:6379" # so that we can have SEA and IDEA on the same machine; localhost-only so Redis isn't public (containers reach it over the docker network)
     volumes:
       - idea_redis_data:/data
     command: redis-server --appendonly yes

@@ -23,8 +23,6 @@ services:
   
   db:
     restart: "no"
-    ports:
-      - "127.0.0.1:5432:5432" # direct DB access for dev, but localhost-only on a public VM
   
   frontend:
       image: python:3.11-alpine
@@ -42,7 +40,7 @@ services:
   nginx:
     image: nginx:alpine
     ports:
-      - "0.0.0.0:80:80"
+      - "127.0.0.1:80:80"
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
       - ./frontend:/app/frontend:ro,delegated  # Added delegated for better performance
@@ -52,9 +50,7 @@ services:
       - frontend
       
   redis:
-    image: redis:alpine
-    ports:
-      - "127.0.0.1:6379:6379" # localhost-only so Redis isn't public (containers reach it over the docker network)
+    image: redis@sha256:1273af45b299d2b8b60d0e400d90aa6c2c5b1794f01d6a7ca60ff3ba6e65efb5
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes
