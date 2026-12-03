@@ -24,8 +24,6 @@ services:
   
   db:
     restart: "no"
-    ports:
-      - "127.0.0.1:5434:5432" # direct DB access for dev, but localhost-only on a public VM
   
   frontend:
       # Pinned by digest (was floating :3.11-alpine).
@@ -46,7 +44,7 @@ services:
     # nginx 1.31.2. Re-pin deliberately when you want to move forward.
     image: nginx@sha256:1a8724a52d432501548a8d8681bb1554c2d09778f8b9ed0882fc3442549980b7
     ports:
-      - "0.0.0.0:80:80"
+      - "127.0.0.1:80:80"
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx-locations.conf:/etc/nginx/snippets/locations.conf:ro
@@ -59,10 +57,8 @@ services:
       
   redis:
     # Pinned by digest (was floating :alpine) - currently resolves to
-    # Redis 8.8.0. Re-pin deliberately when you want to move forward.
-    image: redis@sha256:9eb6a7ba3d344e1958c7e1589fa3dee90373a934e8159c634562a91d622759a0
-    ports:
-      - "127.0.0.1:6380:6379" # localhost-only so Redis isn't public (containers reach it over the docker network)
+    # Redis 8.8.4. Re-pin deliberately when you want to move forward.
+    image: redis@sha256:1273af45b299d2b8b60d0e400d90aa6c2c5b1794f01d6a7ca60ff3ba6e65efb5
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes
@@ -72,7 +68,7 @@ services:
     # not present in the base docker-compose.yml so production_start.sh
     # (which does not merge this override file) never publishes this port.
     ports:
-      - "8010:8010"
+      - "127.0.0.1:8010:8010"
     volumes:
       - ./langgraph:/app
     environment:
@@ -88,7 +84,7 @@ services:
     # must run so it can configure microsandbox's GHCR registry auth (see
     # sandbox_service/entrypoint.sh) before it execs the same uvicorn command.
     ports:
-      - "8020:8020"
+      - "127.0.0.1:8020:8020"
     volumes:
       - ./sandbox_service:/app
     environment:
@@ -101,7 +97,7 @@ services:
     # Host port 8030 (not the container's own 8080) to avoid clashing with
     # unrelated services already bound to 8080 on this host.
     ports:
-      - "8030:8080"
+      - "127.0.0.1:8030:8080"
 
 volumes:
   redis_data:
