@@ -83,7 +83,6 @@ Alternatively, copy each `.env.example` file to `.env`:
 
 ```bash
 cp db/.env.example db/.env
-cp redis/.env.example redis/.env
 cp nginx/.env.example nginx/.env
 cp langgraph/.env.example langgraph/.env
 cp sandbox_service/.env.example sandbox_service/.env
@@ -103,17 +102,14 @@ cp openwebui/.env.example openwebui/.env
 - `POSTGRES_SERVER`: Hostname of the database container on the docker network (`db`).
 - `POSTGRES_PORT`: Port exposed inside the docker network (`5432`).
 
-#### 2. `redis/.env` (Redis Cache & Queue)
-- `REDIS_HOST_PORT`: Host port mapping for local dev inspection (e.g. `127.0.0.1:6380:6379`).
-
-#### 3. `nginx/.env` (Reverse Proxy)
-- `NGINX_PORT_HTTP`: HTTP host port (default: `80`).
+#### 2. `nginx/.env` (Reverse Proxy)
+- `NGINX_PORT_HTTP`: HTTP host address and port (Compose default: `127.0.0.1:80`). Managed deployments set `80` for public HTTP.
 - `NGINX_PORT_HTTPS`: HTTPS host port (set to `443:443` in production; leave empty for HTTP-only).
 - `NGINX_HTTPS_CONF`: Path to HTTPS config file (set to `./nginx/nginx-https-prod.conf` on prod; `/dev/null` on dev/staging).
 - `CERTBOT_CONF_DIR`: Mount path for Let's Encrypt certificates (`./certbot/conf`).
 - `CERTBOT_WWW_DIR`: Mount path for Certbot HTTP-01 renewal challenges (`./certbot/www`).
 
-#### 4. `langgraph/.env` (LangGraph Agent Runtime)
+#### 3. `langgraph/.env` (LangGraph Agent Runtime)
 - `IDEA_AGENT_MODEL`: Primary conversational model identifier (e.g. `gpt-6.1-sol`).
 - `IDEA_AGENT_REASONING_EFFORT`: Reasoning depth/effort for the agent model (`low`, `medium`, `high`).
 - `IDEA_TOOL_MODEL`: Auxiliary model used for sub-agent tool evaluation.
@@ -145,7 +141,7 @@ Python environment and the LiteLLM proxy image. Keep their pinned versions
 aligned so PaperQA can send Luna's `reasoning_effort=none` together with its
 Chat Completions tool calls and temperature setting.
 
-#### 5. `sandbox_service/.env` (MicroVM Execution Sandbox)
+#### 4. `sandbox_service/.env` (MicroVM Execution Sandbox)
 - `KVM_DEVICE_PATH`: Host virtualization device. **Notice: Microsandbox microVMs require hardware `/dev/kvm` support on Linux (e.g. Jetstream2). On macOS or Windows, leave this as `/dev/null`, and the service will automatically fall back to the safe local terminal backend.**
 - `SANDBOX_BACKEND`: Sandbox mode (`auto`, `microsandbox`, or `local`).
 - `SANDBOX_CPUS` / `SANDBOX_MEMORY_MB` / `SANDBOX_DISK_MB`: Hardware resource limits allocated per microVM (overridden per environment via `deployment/config.yaml`).
@@ -154,14 +150,14 @@ Chat Completions tool calls and temperature setting.
 - `INTERNAL_SERVICE_TOKEN`: Must match the `INTERNAL_SERVICE_TOKEN` set in `langgraph/.env`.
 - `SANDBOX_IDLE_TIMEOUT_SECONDS`: Seconds of inactivity before an idle microVM is suspended.
 
-#### 6. `litellm/.env` (LiteLLM Proxy)
+#### 5. `litellm/.env` (LiteLLM Proxy)
 - `LITELLM_DB_PASSWORD`: Dedicated PostgreSQL password for the `litellm` role and schema.
 - `LITELLM_MASTER_KEY`: Administrative master key for configuring routes and virtual keys in LiteLLM.
 - `LITELLM_VIRTUAL_KEY`: Shared virtual key with assigned budget limits for user traffic.
 - `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY`: API keys from Langfuse for tracing proxy requests.
 - `OPENAI_API_KEY` / `OPENAI_BASE_URL`: Upstream inference credentials forwarded by the proxy.
 
-#### 7. `langfuse/.env` (Observability & Tracing)
+#### 6. `langfuse/.env` (Observability & Tracing)
 - `LANGFUSE_DB_PASSWORD`: Dedicated PostgreSQL password for the `langfuse` role and schema.
 - `NEXTAUTH_SECRET`: Secret key used by NextAuth to sign session cookies.
 - `SALT`: Salt string used for password hashing.
@@ -170,7 +166,7 @@ Chat Completions tool calls and temperature setting.
 - `AUTH_DISABLE_SIGNUP`: Disables open account registration on the Langfuse UI (`true`).
 - `LANGFUSE_INIT_*`: Optional bootstrap variables to pre-create the organization, project, and administrator user.
 
-#### 8. `openwebui/.env` (Chat Interface)
+#### 7. `openwebui/.env` (Chat Interface)
 - `WEBUI_SECRET_KEY`: Encryption secret for Open WebUI sessions and cookies.
 - `ENABLE_SIGNUP`: Enables user self-registration (`true`).
 - `DEFAULT_USER_ROLE`: Initial role assigned to new signups (`pending` puts them in the admin queue for approval).
