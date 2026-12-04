@@ -1,7 +1,7 @@
 services:
-  redis:
+  langfuse:
     ports: !override
-      - "127.0.0.1:6381:6379"
+      - "127.0.0.1:3050:3000"
   langgraph:
     ports: !override
       - "127.0.0.1:8010:8010"

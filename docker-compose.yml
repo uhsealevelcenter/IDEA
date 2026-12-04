@@ -15,8 +15,6 @@ services:
       - app-db-data:/var/lib/postgresql/data/pgdata
     env_file:
       - ./db/.env
-    ports:
-      - "${DB_HOST_PORT:-127.0.0.1:5434:5432}"
 
   redis:
     build:
@@ -24,10 +22,6 @@ services:
       dockerfile: Dockerfile
     image: idea-redis
     restart: unless-stopped
-    env_file:
-      - ./redis/.env
-    ports:
-      - "${REDIS_HOST_PORT:-127.0.0.1:6380:6379}"
     volumes:
       - idea_redis_data:/data
     command: redis-server --appendonly yes
@@ -136,7 +130,7 @@ services:
     container_name: idea_openwebui
     restart: unless-stopped
     ports:
-      - "3001:8080"
+      - "127.0.0.1:3001:8080"
     env_file:
       - ./openwebui/.env
     volumes:
@@ -153,7 +147,7 @@ services:
     image: idea-nginx
     restart: unless-stopped
     ports:
-      - "${NGINX_PORT_HTTP:-80}:80"
+      - "${NGINX_PORT_HTTP:-127.0.0.1:80}:80"
       - "${NGINX_PORT_HTTPS:-127.0.0.1:8443}:443"
     env_file:
       - ./nginx/.env
