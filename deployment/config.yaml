@@ -10,6 +10,7 @@ default:
   NGINX_PORT_HTTPS: "127.0.0.1:8443"
   NGINX_HTTPS_CONF: "/dev/null"
   NGINX_TEST_CONF: "/dev/null"
+  NGINX_TEST_LOCATIONS_CONF: "/dev/null"
   CERTBOT_CONF_DIR: "./certbot/conf"
   CERTBOT_WWW_DIR: "./certbot/www"
   # Host debug ports are loopback-only. Public traffic enters through nginx.
@@ -36,8 +37,10 @@ staging:
   SANDBOX_MEMORY_MB: "4096"
   SANDBOX_DISK_MB: "10240"
   NGINX_TEST_CONF: "./nginx/nginx-test-staging.conf"
+  NGINX_TEST_LOCATIONS_CONF: "./nginx/nginx-test-locations.conf"
   REDIS_HOST_PORT: "127.0.0.1:6380:6379"
-  LITELLM_HOST_PORT: "8030:8080"
+  LITELLM_SERVER_ROOT_PATH: "/litellm"
+  LITELLM_HOST_PORT: "127.0.0.1:8030:8080"
   LANGFUSE_HOST_PORT: "3050:3000"
 
 next-dev:
@@ -45,7 +48,9 @@ next-dev:
   SANDBOX_MEMORY_MB: "4096"
   SANDBOX_DISK_MB: "10240"
   NGINX_TEST_CONF: "./nginx/nginx-test-next-dev.conf"
+  NGINX_TEST_LOCATIONS_CONF: "./nginx/nginx-test-locations.conf"
   REDIS_HOST_PORT: "127.0.0.1:6380:6379"
+  LITELLM_SERVER_ROOT_PATH: "/litellm"
   LITELLM_HOST_PORT: "127.0.0.1:8030:8080"
   LANGFUSE_HOST_PORT: "3050:3000"
 
