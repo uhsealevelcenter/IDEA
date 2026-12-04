@@ -106,10 +106,23 @@ cp openwebui/.env.example openwebui/.env
 - `NGINX_PORT_HTTP`: HTTP host address and port (Compose default: `127.0.0.1:80`). Managed deployments set `80` for public HTTP.
 - `NGINX_PORT_HTTPS`: HTTPS host port (set to `443:443` in production; leave empty for HTTP-only).
 - `NGINX_HTTPS_CONF`: Path to HTTPS config file (set to `./nginx/nginx-https-prod.conf` on prod; `/dev/null` on dev/staging).
+- `NGINX_TEST_CONF`: Optional HTTP-only test virtual host config (enabled for `next-dev` and `staging`).
+- `NGINX_TEST_LOCATIONS_CONF`: Optional HTTP-only location rules for IP-based testing.
 - `CERTBOT_CONF_DIR`: Mount path for Let's Encrypt certificates (`./certbot/conf`).
 - `CERTBOT_WWW_DIR`: Mount path for Certbot HTTP-01 renewal challenges (`./certbot/www`).
 
-#### 3. `langgraph/.env` (LangGraph Agent Runtime)
+The `next-dev` and `staging` test vhosts are `next-dev.test` and `staging.test`.
+To use them without public DNS, map each name in the test client's hosts file to
+the IP address of the corresponding Nginx host. LiteLLM's UI/API is also
+available in both environments without DNS or client hosts-file changes at
+`http://<VM-IP>/litellm/`; its UI is at `http://<VM-IP>/litellm/ui/`. Nginx
+removes the `/litellm` prefix before forwarding requests, and LiteLLM generates
+links using that prefix. In both environments, LiteLLM's host port is bound to
+VM-localhost, not the VM's network interfaces. The IP-based LiteLLM route
+applies the existing `per_ip` zone at 20 requests/second, allowing a burst of 5
+before returning HTTP 429.
+
+#### 4. `langgraph/.env` (LangGraph Agent Runtime)
 - `IDEA_AGENT_MODEL`: Primary conversational model identifier (e.g. `gpt-6.1-sol`).
 - `IDEA_AGENT_REASONING_EFFORT`: Reasoning depth/effort for the agent model (`low`, `medium`, `high`).
 - `IDEA_TOOL_MODEL`: Auxiliary model used for sub-agent tool evaluation.
