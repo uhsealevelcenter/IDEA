@@ -106,10 +106,19 @@ cp openwebui/.env.example openwebui/.env
 - `NGINX_PORT_HTTP`: HTTP host address and port (Compose default: `127.0.0.1:80`). Managed deployments set `80` for public HTTP.
 - `NGINX_PORT_HTTPS`: HTTPS host port (set to `443:443` in production; leave empty for HTTP-only).
 - `NGINX_HTTPS_CONF`: Path to HTTPS config file (set to `./nginx/nginx-https-prod.conf` on prod; `/dev/null` on dev/staging).
+- `NGINX_TEST_LOCATIONS_CONF`: Optional shared LiteLLM subpath route (enabled for `next-dev` and `staging`).
 - `CERTBOT_CONF_DIR`: Mount path for Let's Encrypt certificates (`./certbot/conf`).
 - `CERTBOT_WWW_DIR`: Mount path for Certbot HTTP-01 renewal challenges (`./certbot/www`).
 
-#### 3. `langgraph/.env` (LangGraph Agent Runtime)
+In `next-dev` and `staging`, LiteLLM's UI/API is available through Nginx at
+`http://<VM-IP>/litellm/` and its UI at `http://<VM-IP>/litellm/ui/`; the same
+routes work through each environment's hostname. Nginx removes the `/litellm`
+prefix before forwarding requests, and LiteLLM generates links using that
+prefix. LiteLLM's host port is bound to VM-localhost, not the VM's network
+interfaces. The route applies the existing `per_ip` zone at 20 requests/second,
+allowing a burst of 5 before returning HTTP 429.
+
+#### 4. `langgraph/.env` (LangGraph Agent Runtime)
 - `IDEA_AGENT_MODEL`: Primary conversational model identifier (e.g. `gpt-6.1-sol`).
 - `IDEA_AGENT_REASONING_EFFORT`: Reasoning depth/effort for the agent model (`low`, `medium`, `high`).
 - `IDEA_TOOL_MODEL`: Auxiliary model used for sub-agent tool evaluation.

@@ -9,6 +9,7 @@ default:
   NGINX_PORT_HTTP: "80"
   NGINX_PORT_HTTPS: "127.0.0.1:8443"
   NGINX_HTTPS_CONF: "/dev/null"
+  NGINX_TEST_LOCATIONS_CONF: "/dev/null"
   CERTBOT_CONF_DIR: "./certbot/conf"
   CERTBOT_WWW_DIR: "./certbot/www"
   # Host debug ports are loopback-only. Public traffic enters through nginx.
@@ -26,12 +27,16 @@ staging:
   SANDBOX_CPUS: "2"
   SANDBOX_MEMORY_MB: "4096"
   SANDBOX_DISK_MB: "10240"
+  NGINX_TEST_LOCATIONS_CONF: "./nginx/nginx-test-locations.conf"
+  LITELLM_SERVER_ROOT_PATH: "/litellm"
 
 next-dev:
   SANDBOX_CPUS: "2"
   SANDBOX_MEMORY_MB: "4096"
   SANDBOX_DISK_MB: "10240"
-
+  NGINX_TEST_LOCATIONS_CONF: "./nginx/nginx-test-locations.conf"
+  LITELLM_SERVER_ROOT_PATH: "/litellm"
+  
 prod:
   SANDBOX_CPUS: "2"
   SANDBOX_MEMORY_MB: "4096"
