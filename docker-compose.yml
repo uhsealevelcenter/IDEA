@@ -159,7 +159,6 @@ services:
       - ${CERTBOT_CONF_DIR:-./certbot/conf}:/etc/letsencrypt:ro
       - ${CERTBOT_WWW_DIR:-./certbot/www}:/var/www/certbot:ro
       - ${NGINX_HTTPS_CONF:-/dev/null}:/etc/nginx/https.d/https.conf:ro
-      - ${NGINX_TEST_CONF:-/dev/null}:/etc/nginx/https.d/test.conf:ro
     depends_on:
       - openwebui
 

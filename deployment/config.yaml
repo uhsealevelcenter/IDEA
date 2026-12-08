@@ -9,7 +9,6 @@ default:
   NGINX_PORT_HTTP: "80"
   NGINX_PORT_HTTPS: "127.0.0.1:8443"
   NGINX_HTTPS_CONF: "/dev/null"
-  NGINX_TEST_CONF: "/dev/null"
   NGINX_TEST_LOCATIONS_CONF: "/dev/null"
   CERTBOT_CONF_DIR: "./certbot/conf"
   CERTBOT_WWW_DIR: "./certbot/www"
