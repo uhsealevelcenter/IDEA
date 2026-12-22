@@ -11,13 +11,15 @@ IDEA is an action-oriented, tool-using AI platform tailored for scientific data 
 - **Orchestration:** Python 3.11+, FastAPI, LangGraph `StateGraph`, LiteLLM (using OpenAI Responses API with `gpt-6.1-sol`)
 - **Execution Sandboxing:** `sandbox_service` host daemon managing per-user microVMs via the `microsandbox` SDK (`/dev/kvm`), with an in-guest IPython kernel daemon (`interpreter_kernel`) and subordinate OpenAI Codex CLI runner
 - **Frontend & Routing:** Open WebUI (`idea-openwebui`), custom Pipe function (`idea_pipe.py`), Nginx reverse proxy with CSP inline preview sandboxing
-- **Datastores:** PostgreSQL 16 + `pgvector` (dedicated schemas for LangGraph, LiteLLM, Langfuse), Redis 7 (ephemeral run events & checkpoint indexing)
+- **Datastores:** PostgreSQL 17.10 + `pgvector` (dedicated schemas for LangGraph, LiteLLM, Langfuse), Redis 8.8.4 (ephemeral run events & checkpoint indexing)
 
 ---
 
 ## 2. Quick Commands
 
 ### Environment Setup & Local Dev
+For a fresh checkout, follow the [README setup steps](README.md#quickstart-summary) to create the service `.env` files, initialize the database roles, and configure Open WebUI.
+
 ```bash
 # Export local development environment variables into your active shell:
 eval "$(python3 deployment/load_env.py dev)"
@@ -89,10 +91,10 @@ The code execution architecture relies on hardware virtualization via KVM (`/dev
 - **macOS (Apple Silicon & Intel):**
   - **macOS does not have `/dev/kvm`.** Docker Desktop on macOS cannot run KVM microVMs natively.
   - In `docker-compose.yml`, `KVM_DEVICE_PATH` defaults to `/dev/null` to prevent Compose startup failure.
-  - `sandbox_service` detects non-functional KVM via `ioctl` and automatically falls back to a plain host process shell.
+  - In `auto` mode, `sandbox_service` checks KVM with `ioctl`. The local shell runs inside the `sandbox` container and is available only when `INTERNAL_SERVICE_TOKEN` is unset. Authenticated execution and public integration sessions require an isolated backend.
   - **Testing Caveat for Mac Users:** Testing real microVM guest images, KVM hardware resource boundaries, or microVM lifecycle recovery cannot be done natively on macOS. Full end-to-end microVM validation requires a remote Linux VM (e.g. Jetstream2 `next-dev` / `staging`) or a KVM-enabled Linux environment.
 - **Windows:**
-  - Requires WSL2 with nested virtualization enabled or Windows Hypervisor Platform (WHP); otherwise it falls back to the local process shell like macOS.
+  - The Linux sandbox container needs a working `/dev/kvm` for microVMs. On WSL2, verify that nested virtualization exposes it. The same local shell restrictions apply when KVM is unavailable.
 
 ---
 
@@ -134,15 +136,13 @@ When a user or issue requests new features or substantial architectural modifica
 All PRs must remain relatively small, manageable, and easy to review.
 
 ### Branch Progression
-The deployment and promotion pipeline flows strictly as:
-$$\text{next-dev} \longrightarrow \text{staging} \longrightarrow \text{main (production)}$$
-- Always branch off and target `next-dev` for active feature development and bug fixes.
-- PRs promoting `next-dev` to `staging` or `staging` to `main` are handled during release cycles.
+- Branch off and target `next-dev` for features and bug fixes.
+- During a release cycle, promote `next-dev` to `staging`, then `staging` to `main` (production).
 
 ### Scope & Preparation
 - **Scope to one job:** Separate refactoring, dependency bumps, and feature work into different PRs so reviewers don't have to untangle unrelated changes. Keep diffs small.
 - **Self-review the diff first:** Review **Files changed** before requesting reviews to catch debug logs, unused imports, accidental edits to lockfiles or generated assets, and formatting noise.
-- **Sync with the base branch:** Rebase or merge the latest `next-dev` changes early so merge conflicts don't pile up mid-review.
+- **Sync with the base branch:** Rebase or merge the latest changes from the PR's target branch early.
 - **Start as a Draft if half-baked:** Use Draft mode for work in progress or spike explorations so teammates know not to treat it as ready for sign-off.
 
 ### Writing the Description & Metadata
@@ -166,4 +166,4 @@ When a PR is about to be finalized or opened, conduct a security analysis on the
 ### During Review & Merge
 - **Leave your own breadcrumbs:** Add inline comments on tricky or non-obvious lines explaining *why* a workaround exists before a reviewer has to ask.
 - **Respond constructively:** Clarify constraints, resolve threads once addressed, and re-request review after pushing follow-up changes.
-- **Match the repo's merge strategy:** Match team norms and verify the target branch (`next-dev`) before merging.
+- **Match the repo's merge strategy:** Match team norms and verify the PR targets the intended branch before merging.
