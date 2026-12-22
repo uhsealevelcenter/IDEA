@@ -173,13 +173,11 @@ Fetch and check out the target ref, rerun the database setup, rebuild the
 Compose services, and rerun the three Open WebUI deployment scripts above;
 back up the named Docker volumes before migrations or rollback testing.
 
-Do not run `interpreter_kernel/refresh_sandboxes.sh` as a routine deployment
-step: it recreates existing microVMs and wipes their writable filesystem
-state. During the present developer-only testing phase, a deliberately fresh
-start can be performed with
-`--allow-destructive-developer-refresh`. Before IDEA admits non-developer
-users, implement and rehearse a snapshot/restore workspace migration; the
-destructive refresh is not an acceptable user rollout strategy.
+Deploying a new workspace disk limit applies it to newly created microVMs.
+Use the [workspace disk expansion procedure](Microsandbox-Limits-Handoff.md#operator-procedure)
+to back up, grow, and verify existing managed disks. The
+`interpreter_kernel/refresh_sandboxes.sh` script wipes writable filesystem
+state and is reserved for disposable developer workspaces.
 
 The GitHub Actions workflow maps `next-dev` to the GitHub Environment of the
 same name. Automatic deployment still requires that environment's

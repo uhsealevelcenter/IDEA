@@ -93,6 +93,12 @@ The IDEA deployment smoke check covers the app root. Check `/n8n/healthz/readine
 
 ## 4. MicroVM & Hardware Virtualization Caveats (macOS vs. Linux vs. Windows)
 
+### Workspace disk limits
+
+Regular workspace defaults are 4 GiB in local `dev`, 12 GiB in `next-dev`, 10 GiB in `staging`, and 25 GiB in `prod` (`main`). Hosted public integration sessions default to 10 GiB, with an explicit `SANDBOX_INTEGRATION_DISK_MB` taking precedence. The deployment setting controls newly created disks. For an existing workspace, use the [disk expansion procedure](docs/Microsandbox-Limits-Handoff.md#operator-procedure) to verify a rollback snapshot, grow the managed disk in place, and check saved files and guest capacity. Use the destructive refresh script only for disposable developer workspaces.
+
+### KVM support by platform
+
 The code execution architecture relies on hardware virtualization via KVM (`/dev/kvm`):
 
 - **Linux / Production Hosts (e.g. Jetstream2 VMs, bare metal):**

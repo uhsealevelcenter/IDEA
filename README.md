@@ -300,13 +300,11 @@ any individual step.
 - In `.env`, pin `SANDBOX_IMAGE` to a specific tag, e.g.
   `ghcr.io/uhsealevelcenter/idea-oi-kernel:research-2026.08.17-2` (check `example.env` for the current
   recommended tag).
-- Existing microVMs do **not** pick up a changed `SANDBOX_IMAGE`
-  automatically - after changing it, recreate the `sandbox` service and
-  refresh existing sandboxes with
-  `./interpreter_kernel/refresh_sandboxes.sh`. Note this is destructive to
-  sandbox filesystem state (see "Update or Roll Back" in
-  `docs/Quick-Deploy.md`), so only do this deliberately, not as a routine
-  step.
+- Changes to `SANDBOX_IMAGE` or `SANDBOX_DISK_MB` apply to newly created
+  microVMs. Use the [workspace disk expansion procedure](docs/Microsandbox-Limits-Handoff.md#operator-procedure)
+  to grow existing disks. Existing image changes require a separate migration.
+  The refresh script wipes writable workspace data and is reserved for
+  disposable developer workspaces.
 
 ### Security and Deployment Notes
 
