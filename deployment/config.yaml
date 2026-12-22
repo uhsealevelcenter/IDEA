@@ -36,7 +36,7 @@ next-dev:
   SANDBOX_DISK_MB: "12288"
   NGINX_TEST_LOCATIONS_CONF: "./nginx/nginx-test-locations.conf"
   LITELLM_SERVER_ROOT_PATH: "/litellm"
-  
+
 prod:
   SANDBOX_CPUS: "2"
   SANDBOX_MEMORY_MB: "4096"

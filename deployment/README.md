@@ -118,7 +118,7 @@ prefix. LiteLLM's host port is bound to VM-localhost, not the VM's network
 interfaces. The route applies the existing `per_ip` zone at 20 requests/second,
 allowing a burst of 5 before returning HTTP 429.
 
-#### 4. `langgraph/.env` (LangGraph Agent Runtime)
+#### 3. `langgraph/.env` (LangGraph Agent Runtime)
 - `IDEA_AGENT_MODEL`: Primary conversational model identifier (e.g. `gpt-6.1-sol`).
 - `IDEA_AGENT_REASONING_EFFORT`: Reasoning depth/effort for the agent model (`low`, `medium`, `high`).
 - `IDEA_TOOL_MODEL`: Auxiliary model used for sub-agent tool evaluation.
