@@ -63,6 +63,16 @@ pytest -v tests/test_agent_progress.py
 ./deployment/post_deploy/deploy_assistants_openwebui.py
 ```
 
+### n8n Deployments
+
+The IDEA deploy ships workflow templates. Provision the n8n stack, HTTPS routes, credentials, and published workflows separately for each environment. Follow the [integration account and sandbox setup](docs/Integration-Live-Streaming.md#configure-the-idea-integration-account-and-sandboxes) and [workflow setup](docs/Integration-Live-Streaming.md#set-up-staging). Use a dedicated Open WebUI integration account, a scoped LiteLLM router key, a persistent n8n encryption key, and an environment-specific daily token budget. Set each Chat Trigger's allowed origin to the portal's HTTPS origin.
+
+- **`next-dev`** serves `/n8n/`, `/IDEA-portal`, and `/SEA-portal` on `https://next-dev.ideaxiom.org`. Use the [next-dev Compose and HTTPS setup](docs/Integration-Live-Streaming.md#next-dev-dashboard-and-portals).
+- **`staging`** serves the same paths on `https://staging.ideaxiom.org`. The separate Compose project and editor login are under the server-local `.local-validation/staging-n8n/`. Use `owner-login` for the editor email and password. The `.env` stores the password hash.
+- **`main` (production)** deploys IDEA at `https://app.ideaxiom.org`. Provision production n8n separately after staging validation. Use a production HTTPS route, a dedicated volume and credentials, and a production token budget before publishing the workflows.
+
+The IDEA deployment smoke check covers the app root. Check `/n8n/healthz/readiness` on the environment's n8n host and the authenticated `/integration-sessions/readiness` endpoint on LangGraph. Before promotion, [verify a live streamed chat and downloadable export](docs/Integration-Live-Streaming.md#verify-live-delivery) on a KVM-enabled host, including a follow-up in the same session and an independent chat in a separate workspace.
+
 ---
 
 ## 3. Project Structure & Service Map
