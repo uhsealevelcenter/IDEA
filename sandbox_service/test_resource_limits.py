@@ -1,5 +1,6 @@
 import asyncio
 import os
+import subprocess
 import sys
 import types
 import unittest
@@ -236,12 +237,21 @@ class ResourceLimitConfigurationTests(unittest.TestCase):
             'SANDBOX_DISK_MB: "${SANDBOX_DISK_MB:-4096}"',
         ):
             self.assertIn(setting, base)
-        for setting in (
-            'SANDBOX_CPUS: "2"',
-            'SANDBOX_MEMORY_MB: "4096"',
-            'SANDBOX_DISK_MB: "10240"',
-        ):
+        for setting in ('SANDBOX_CPUS: "2"', 'SANDBOX_MEMORY_MB: "4096"'):
             self.assertIn(setting, deployment_config)
+
+        for profile, disk_mib in (
+            ("dev", 4096),
+            ("next-dev", 12288),
+            ("staging", 10240),
+            ("prod", 25600),
+        ):
+            with self.subTest(profile=profile):
+                exports = subprocess.check_output(
+                    [sys.executable, repository / "deployment/load_env.py", profile],
+                    text=True,
+                )
+                self.assertIn(f'export SANDBOX_DISK_MB="{disk_mib}"', exports.splitlines())
 
 
 if __name__ == "__main__":
