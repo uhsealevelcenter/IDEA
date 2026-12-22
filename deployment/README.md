@@ -153,7 +153,8 @@ Chat Completions tool calls and temperature setting.
 #### 4. `sandbox_service/.env` (MicroVM Execution Sandbox)
 - `KVM_DEVICE_PATH`: Host virtualization device. **Notice: Microsandbox microVMs require hardware `/dev/kvm` support on Linux (e.g. Jetstream2). On macOS or Windows, leave this as `/dev/null`, and the service will automatically fall back to the safe local terminal backend.**
 - `SANDBOX_BACKEND`: Sandbox mode (`auto`, `microsandbox`, or `local`).
-- `SANDBOX_CPUS` / `SANDBOX_MEMORY_MB` / `SANDBOX_DISK_MB`: Hardware resource limits allocated per microVM (overridden per environment via `deployment/config.yaml`).
+- `SANDBOX_CPUS` / `SANDBOX_MEMORY_MB` / `SANDBOX_DISK_MB` configure new regular microVMs. The [deployment profiles](config.yaml) set workspace disks to 4 GiB in local `dev`, 12 GiB in `next-dev`, 10 GiB in `staging`, and 25 GiB in `prod`. Disk settings use MiB. See [workspace limits and disk expansion](../docs/Microsandbox-Limits-Handoff.md) for existing workspaces.
+- `SANDBOX_INTEGRATION_DISK_MB` overrides the public integration disk allocation. A blank value uses the regular size up to 10 GiB. Match any override to `IDEA_INTEGRATION_VM_DISK_MIB` in `langgraph/.env`.
 - `SANDBOX_IMAGE`: OCI container image booted for user sessions (`ghcr.io/uhsealevelcenter/idea-oi-kernel:research-2026.08.17-2`).
 - `GHCR_USERNAME` / `GHCR_PAT`: GitHub Container Registry credentials if pulling private sandbox images.
 - `INTERNAL_SERVICE_TOKEN`: Must match the `INTERNAL_SERVICE_TOKEN` set in `langgraph/.env`.

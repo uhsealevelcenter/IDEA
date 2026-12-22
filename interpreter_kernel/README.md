@@ -157,25 +157,19 @@ When rolling out a published image, two things matter:
    (`sandbox_service/msb_sandbox.py`) only applies `SANDBOX_IMAGE` when a
    sandbox_id is created for the first time - an existing (running or
    stopped-but-resumable) VM just reconnects/resumes, regardless of what
-   `SANDBOX_IMAGE` is set to now. To roll a newly-pushed image out to every
-   currently-existing microVM, run:
+   `SANDBOX_IMAGE` is set to now. To replace workspaces in an environment
+   with only disposable developer microVMs, run:
    ```bash
    ./interpreter_kernel/refresh_sandboxes.sh \
      --allow-destructive-developer-refresh
    ```
    This pulls the current `SANDBOX_IMAGE` into the `sandbox` service's
-   `msb` cache, then removes and immediately recreates every existing
-   sandbox from it. This **wipes each sandbox's filesystem state**
-   (installed packages, any files not yet synced to `/outputs`). That is
-   currently allowed only because all workspaces are disposable developer
-   test environments. Before non-developer users are admitted, replace this
-   with a tested snapshot/restore migration and remove this destructive rollout
-   from normal operations.
-
-   **Deferred migration TODO:** design and test that versioned workspace
-   migration before IDEA leaves developer-only testing. The streaming-kernel
-   rollout intentionally does not implement it; all current users may receive
-   a newly-created `idea-oi-kernel` workspace.
+   `msb` cache and removes existing microVMs so IDEA can recreate them on
+   demand. It wipes the writable filesystems, including installed packages,
+   `/workspace`, and `/outputs`. For regular user workspaces, rehearse a
+   data-preserving image migration with verified backups before replacement.
+   For changes limited to disk size, use the
+   [in-place workspace expansion procedure](../docs/Microsandbox-Limits-Handoff.md#operator-procedure).
 
 ## Dependency modules (`modules/`)
 

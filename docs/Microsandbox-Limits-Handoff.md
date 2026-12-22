@@ -1,236 +1,51 @@
-# Microsandbox Resource Limits Handoff
+# Microsandbox workspace limits and disk expansion
 
-## Objective and implementation status
+## Workspace limits by environment
 
-Environment-configurable resource limits for each IDEA microsandbox are
-implemented on the `next-dev` branch as described below.
+[`deployment/config.yaml`](../deployment/config.yaml) sets the regular user workspace defaults. `deployment/deploy.sh` loads the selected profile before starting Compose. `SANDBOX_DISK_MB` is measured in MiB.
 
-- Preserve today's local-development defaults: 1 vCPU, 1024 MiB RAM, and the
-  microsandbox default 4096 MiB writable OCI upper disk.
-- Configure remote `staging` and `prod` deployments for 2 vCPUs, 4096 MiB RAM,
-  and 10240 MiB writable disk per sandbox.
-- Treat these values as per-sandbox ceilings/allocations. Do not change the
-  resource limits of the surrounding `idea_sandbox` Docker service as a
-  substitute.
-- Do not add GPU access to user microVMs as part of this change. The pinned
-  microsandbox runtime has no supported NVIDIA/CUDA passthrough mechanism.
+| Deployment profile | vCPUs | Memory | Regular workspace disk | `SANDBOX_DISK_MB` |
+| --- | ---: | ---: | ---: | ---: |
+| Local `dev` | 1 | 1 GiB | 4 GiB | `4096` |
+| `next-dev` | 2 | 4 GiB | 12 GiB | `12288` |
+| `staging` | 2 | 4 GiB | 10 GiB | `10240` |
+| `prod` (`main`) | 2 | 4 GiB | 25 GiB | `25600` |
 
-The remote hosts currently provide 8 CPUs, 30 GB RAM, and 250 GB disk in
-total. `prod` additionally has one quarter of a GPU with 10 GB VRAM.
+An Open WebUI user has one regular microVM workspace shared across chats. The limit covers the guest's writable root, including `/workspace`, `/outputs`, and guest-installed software. The read-only shared data mount at `/app/data` is backed by a separate Docker volume. Ext4 metadata and reserved blocks reduce the capacity visible in `df` below the configured virtual disk size.
 
-## Previous behavior
+Public integration sessions normally use up to 10 GiB. An unset or blank `SANDBOX_INTEGRATION_DISK_MB` uses the smaller of the regular workspace setting and `10240` MiB. An explicit value in `sandbox_service/.env` takes precedence. Keep LangGraph's `IDEA_INTEGRATION_VM_DISK_MIB` aligned with the effective integration disk size so `IDEA_INTEGRATION_MAX_RESERVED_DISK_MIB` accounts for retained disks correctly. [Integration sandbox setup](Integration-Live-Streaming.md#configure-the-idea-integration-account-and-sandboxes)
 
-Before this change, `sandbox_service/msb_sandbox.py` read:
+## Existing workspaces
 
-```text
-SANDBOX_CPUS       default 1
-SANDBOX_MEMORY_MB  default 1024
-```
+IDEA passes the disk setting when creating a microVM. Existing workspace disks keep their current size when the service is redeployed or the VM reconnects. Expanding them is a separate maintenance operation. The production rollout expanded all 12 existing regular workspaces to 25 GiB, following the next-dev rollout to 12 GiB. Both rollouts verified pre-resize disk snapshots, guest capacity, and saved workspace data. Public integration workspaces were outside the expansion.
 
-Those values were passed as `cpus` and `memory` to `Sandbox.create()`. However,
-`docker-compose.yml` did not forward either variable into the `sandbox`
-container, so putting them only in `.env` had no effect.
+IDEA currently pins Microsandbox 0.7.2 and builds a patched native Python SDK. Use that installed SDK for production workspace operations so it can track runtime process identity across container restarts. The runtime supports in-place growth for stopped managed OCI disks. Some running disks can grow live, but a dry run can report live support before the guest rejects older ext4 resize metadata. One production workspace needed the offline path for this reason. [Sandbox service build](../sandbox_service/Dockerfile) · [Pinned resize implementation](https://github.com/superradcompany/microsandbox/blob/60d4dc8a436fb9365491567ec21d073e924e3c6d/sdk/rust/lib/sandbox/modify.rs)
 
-There was no IDEA disk-size setting. With the pinned
-`microsandbox==0.6.6`, an OCI sandbox uses a managed sparse ext4 writable
-upper disk whose default virtual size is 4096 MiB. Version 0.6.6 exposes a
-larger upper through:
+### Operator procedure
 
-```python
-from microsandbox import Image
+1. Identify the regular workspaces by their Open WebUI user IDs. Record their current status and managed root-disk size. Leave public integration sessions, test fixtures, and disks already at the target out of the operation.
+2. Check free space on the filesystem backing `idea_microsandbox_data`. The disks are sparse and can grow up to their virtual limits. Leave room for growth, rollback snapshots, and temporary files used by disk or snapshot operations. Use actual free space and disk usage on the target host when planning batches.
+3. Start with a disposable test workspace. For real workspaces, process a small batch at a time. Wait for active jobs to finish and capture a baseline of file checksums and metadata for `/workspace` and `/outputs`. Stop each affected VM gracefully. A stop clears in-memory kernel state and preserves saved files. Keep the VM stopped through the resize and guard against a concurrent start.
+4. Take a disk snapshot with recorded integrity and verify it before changing the disk. Keep the verified snapshot in restricted storage with its workspace identity and original size.
+5. Dry-run the in-place resize to the desired size, then apply it to the stopped managed disk. Start the same workspace and verify its persisted configuration, guest filesystem capacity, saved file checksums and metadata, and the workspace user's ability to write. If a check fails, stop the batch and retain the snapshot for recovery.
+6. Check the sandbox service health and confirm the final workspace inventory. Retain the backups under the deployment's backup policy.
 
-Image.oci(image_reference, upper_size_mib=desired_size_mib)
-```
+The bulk `interpreter_kernel/refresh_sandboxes.sh` command deletes writable workspace state. Reserve it for disposable developer workspaces. Use the in-place procedure above for disk expansion. [Sandbox lifecycle and recovery](Sandbox-Lifecycle-Recovery.md)
 
-The installed CLI exposes the equivalent `--oci-upper-size` creation option.
-Do not design this patch against newer `root_disk` APIs without deliberately
-upgrading and fully revalidating microsandbox; v0.6.7 changed that API.
+### Disposable growth smoke test
 
-Resource settings apply when a microVM is created. The present reconnect path
-starts an existing sandbox without reconciling its creation-time resources,
-image, or mounts. Merely restarting the `sandbox` service therefore does not
-resize existing user sandboxes.
-
-## Implementation
-
-### 1. Expose all three settings through Compose
-
-The base `sandbox.environment` list in
-`docker-compose.yml`:
-
-```yaml
-- SANDBOX_CPUS=${SANDBOX_CPUS:-1}
-- SANDBOX_MEMORY_MB=${SANDBOX_MEMORY_MB:-1024}
-- SANDBOX_DISK_MB=${SANDBOX_DISK_MB:-4096}
-```
-
-keeps ordinary local deployments on the existing limits without requiring
-`.env` changes. The production Compose overlay replaces those defaults with
-2 vCPUs, 4096 MiB RAM, and 10240 MiB disk. Explicit `.env` values override
-either profile.
-
-The same variables and units are documented in `example.env`. Blank values
-select the active Compose profile defaults:
-
-```dotenv
-SANDBOX_CPUS=
-SANDBOX_MEMORY_MB=
-SANDBOX_DISK_MB=
-```
-
-Remote `.env` files are deployment state and are not committed. The
-production overlay already selects these values, but operators may record
-them explicitly in both staging and production:
-
-```dotenv
-SANDBOX_CPUS=2
-SANDBOX_MEMORY_MB=4096
-SANDBOX_DISK_MB=10240
-```
-
-### 2. Add writable-disk sizing to `MicrosandboxTerminal`
-
-In `sandbox_service/msb_sandbox.py`, the implementation:
-
-1. Adds `DEFAULT_DISK_MB`, read from `SANDBOX_DISK_MB` with a 4096 MiB default.
-2. Adds a `disk_mb` constructor argument and stores it on the terminal.
-3. Imports `Image` alongside `Sandbox` in the lazy microsandbox import.
-4. For creation only, replaces the plain image string with:
-
-   ```python
-   Image.oci(self.image, upper_size_mib=self.disk_mb)
-   ```
-
-5. Continues passing `cpus=self.cpus` and `memory=self.memory`.
-
-Only use `Image.oci` for the configured OCI guest-image path. If support for
-bind-root or disk-image roots is added later, it will need a separate typed
-configuration rather than forcing `upper_size_mib` onto every image source.
-
-Validate configuration during service startup. Reject non-integer or
-non-positive CPU, memory, and disk values with an actionable error. Consider
-explicit conservative upper bounds, but do not invent bounds that conflict
-with a deployment requirement.
-
-### 3. Update validation and tests
-
-Add unit coverage that verifies:
-
-- absent variables retain 1 CPU, 1024 MiB RAM, and 4096 MiB disk;
-- Compose forwards all three variables;
-- configured values reach the `Sandbox.create()` call;
-- its `image` argument is an OCI `ImageSource` with the requested upper size;
-- zero, negative, and malformed values fail clearly;
-- reconnecting to an existing sandbox does not claim that its resources were
-  updated.
-
-`sandbox_service/test_local_image.py` now accepts a disk size and verifies
-inside the guest that `/` has approximately the requested capacity, allowing
-for filesystem metadata/reserved-block differences.
-
-The local unit tests do not import the KVM-only image smoke test:
+Run from the repo root on a KVM-enabled Compose host. This creates a disposable 10 GiB microVM, grows it to the requested size, checks capacity and data across restarts, and removes it after a successful run. Omit `-- 25` to test growth to 12 GiB.
 
 ```bash
-python -m unittest \
-  sandbox_service/test_resource_limits.py \
-  sandbox_service/test_service_concurrency.py \
-  sandbox_service/test_terminal_registry_cancellation.py
-docker compose -f docker-compose.yml -f docker-compose.prod.yml config
+docker compose exec -T sandbox bash -s -- 25 < sandbox_service/test_workspace_disk_growth.sh
 ```
 
-Run `sandbox_service/test_local_image.py` separately in the built sandbox
-service environment on a KVM-capable remote host; it requires the
-`microsandbox` package and a working runtime.
+The resource-limit and integration sandbox unit tests verify the deployment defaults and integration fallback independently of KVM.
 
-## Capacity and admission-control caveat
+```bash
+python3 -m unittest \
+  sandbox_service/test_resource_limits.py \
+  sandbox_service/test_integration_sandboxes.py
+```
 
-The proposed per-sandbox limits do not cap the number of simultaneously
-running sandboxes. On an 8-CPU/30-GB host:
-
-- CPU reaches the nominal host total at four fully busy 2-vCPU sandboxes.
-- RAM theoretically fits seven 4-GB sandboxes, but the host, Docker services,
-  image cache, kernel, and filesystem cache need headroom. Do not plan for
-  seven simultaneously memory-saturated guests.
-- Ten-GB upper disks are sparse, so 25 sandboxes do not immediately consume
-  250 GB, but they can collectively grow toward that amount. Host OS, Docker
-  layers, the shared-data volume, databases, logs, and microsandbox image
-  cache also use the same physical disk.
-
-This patch should document the operational concurrency limit and monitoring
-expectation. A separate admission-control change may be needed before usage
-can grow beyond a small developer population. At minimum, alert on host RAM,
-disk free space, and active sandbox count instead of assuming per-sandbox
-limits prevent host exhaustion.
-
-## Rollout and existing sandboxes
-
-1. Merge and deploy the code/Compose changes.
-2. Set the three higher values only in each remote deployment's `.env`.
-3. Recreate the `sandbox` Compose service and verify its environment.
-4. Test one disposable microVM and check `nproc`, memory/cgroup limits, and
-   `df` for the root filesystem.
-5. Decide explicitly how to migrate existing sandboxes.
-
-The existing `interpreter_kernel/refresh_sandboxes.sh` recreates every
-sandbox and permanently deletes its writable filesystem. It may be used only
-for the current developer-only population after explicit agreement. It is not
-an acceptable production-user migration. CPU/RAM live modification is not a
-complete migration solution here: disk growth is a creation-time setting in
-the pinned runtime, and the current IDEA reconnect path does not reconcile
-resource configuration.
-
-Before real-user rollout, implement or rehearse snapshot/restore migration,
-or defer the new limits until sandboxes are naturally replaced. Report which
-sandboxes still use the old limits during a mixed-version transition.
-
-## Production GPU assessment
-
-Do not attempt to expose the production GPU partition through
-`MicrosandboxTerminal` in this implementation.
-
-As of this handoff, microsandbox's GPU-support request remains open and the
-available proposal is for a virtio-gpu/Venus Vulkan device, not NVIDIA CUDA
-compute or transparent access to a 10-GB NVIDIA partition. The pinned 0.6.6
-Python SDK has no GPU/device-passthrough creation parameter. Mounting
-`/dev/nvidia*` into the outer Docker `sandbox` service would not make those
-devices appear inside its nested microVMs.
-
-Practical options are:
-
-1. Leave the GPU unused by IDEA until microsandbox and its libkrun backend
-   support the required compute-device passthrough.
-2. Add a separate, tightly scoped GPU worker service on `prod`, launched with
-   the NVIDIA container runtime. IDEA sandboxes would submit bounded jobs and
-   exchange explicit input/output artifacts through an authenticated service
-   API. This requires its own authorization, queueing, resource/time limits,
-   file validation, observability, and threat model; it must not accept
-   unrestricted host shell commands from an untrusted sandbox.
-3. Run selected user workloads directly in per-job GPU-enabled containers.
-   This gives weaker isolation than the current microVM model and should be a
-   separate architecture/security decision, not an incidental Compose flag.
-
-Because prod has only one quarter-GPU partition, assume it is one exclusive
-10-GB compute device unless the provider explicitly supports further safe
-partitioning. A GPU worker should serialize jobs initially; do not promise
-2-CPU/4-GB/10-GB-per-sandbox GPU access to every concurrent microVM.
-
-## Acceptance criteria
-
-- A default local deployment still creates a 1-vCPU, 1024-MiB sandbox with a
-  roughly 4-GiB writable root.
-- New staging/prod sandboxes receive 2 vCPUs, 4096 MiB RAM, and a roughly
-  10-GiB writable root.
-- The running sandbox container exposes the selected configuration without
-  exposing secrets.
-- Disposable real-microVM tests validate the effective guest limits.
-- Existing-sandbox behavior and migration risks are documented and never
-  silently destructive.
-- No GPU device is exposed to user microVMs, and any future GPU worker is
-  tracked as a separate security-reviewed feature.
-
-## Upstream references
-
-- [Microsandbox v0.6.6 release](https://github.com/superradcompany/microsandbox/releases/tag/v0.6.6)
-- [Microsandbox sandbox CLI resource options](https://github.com/superradcompany/microsandbox/blob/main/docs/cli/sandbox-commands.mdx)
-- [Open GPU-support request](https://github.com/superradcompany/microsandbox/issues/291)
-- [Open virtio-gpu/Venus proposal](https://github.com/superradcompany/microsandbox/pull/1194)
+The [earlier 0.6.6 handoff](https://github.com/uhsealevelcenter/IDEA/blob/83c7d980efcff9576086b1a9a05cccfa106e0d90/docs/Microsandbox-Limits-Handoff.md) contains the original resource sizing and GPU assessment.
