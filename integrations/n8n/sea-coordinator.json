@@ -1,0 +1,126 @@
+{
+  "name": "sea-coordinator",
+  "active": false,
+  "nodes": [
+    {
+      "id": "991fd007-882d-4bf2-acd6-b7e99b9b386f",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0],
+      "webhookId": "f311b56b-2b73-4ef4-9ae9-2cf80f8945e3",
+      "parameters": {
+        "public": true,
+        "mode": "webhook",
+        "options": {
+          "allowedOrigins": "http://localhost:8080",
+          "responseMode": "streaming"
+        }
+      }
+    },
+    {
+      "id": "22a75830-6721-422d-8f43-375ab2be76ea",
+      "name": "sea",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [240, 0],
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('When chat message received').first().json.chatInput }}",
+        "options": {
+          "systemMessage": "Answer the visitor as the selected IDEA Assistant. Use IDEA's conversation context and tools when needed. Return one user-facing response.",
+          "maxIterations": 1,
+          "enableStreaming": true
+        }
+      }
+    },
+    {
+      "id": "11ac7be8-ffe2-423b-9e98-a6f24dbdd052",
+      "name": "sea Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [240, 224],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "sea"
+        },
+        "options": {
+          "maxRetries": 0
+        }
+      }
+    },
+    {
+      "id": "80b79602-7892-4b62-af38-36fc935a10a0",
+      "name": "Specialist Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [400, 224],
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ 'assistant:sea:' + $('When chat message received').first().json.sessionId }}",
+        "contextWindowLength": 4
+      }
+    },
+    {
+      "id": "ceb712da-08e9-4423-a88b-2b3f0473ccc8",
+      "name": "Check specialist reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [560, 0],
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst reply = items[0]?.json.output;\nif (typeof reply !== 'string' || !reply.trim()) {\n  throw new Error('IDEA returned an empty reply.');\n}\nconst failure = /(?:^|\\r?\\n)\\*\\*Error:\\*\\*[ \\t]+([^\\r\\n]+)$/.exec(reply.trimEnd());\nif (failure) {\n  throw new Error(failure[1]);\n}\nreturn items;"
+      }
+    }
+  ],
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "sea",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "sea Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "sea",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "sea": {
+      "main": [
+        [
+          {
+            "node": "Check specialist reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Specialist Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "sea",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
