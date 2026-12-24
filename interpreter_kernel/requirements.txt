@@ -8,7 +8,7 @@
 # behaves identically to the original.
 ipykernel==6.29.5
 jupyter_client==8.6.3
-litellm==1.83.14
+litellm==1.95.0
 matplotlib==3.9.2
 matplotlib-inline==0.1.7
 
