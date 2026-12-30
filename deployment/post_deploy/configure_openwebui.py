@@ -574,9 +574,14 @@ def main() -> int:
     )
     code_execution_enabled = env_bool("ENABLE_CODE_EXECUTION", False)
     code_interpreter_enabled = env_bool("ENABLE_CODE_INTERPRETER", False)
-    litellm_key = os.getenv("LITELLM_MASTER_KEY", "")
+    litellm_key = (
+        os.getenv("OPENWEBUI_LITELLM_API_KEY", "").strip()
+        or os.getenv("LITELLM_VIRTUAL_KEY", "").strip()
+    )
     if not litellm_key:
-        raise RuntimeError("LITELLM_MASTER_KEY is required")
+        raise RuntimeError(
+            "OPENWEBUI_LITELLM_API_KEY or LITELLM_VIRTUAL_KEY is required"
+        )
 
     client = OpenWebUIClient(base_url)
     wait_for_openwebui(client, args.wait_seconds)

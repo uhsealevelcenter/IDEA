@@ -1,4 +1,5 @@
 fastapi==0.139.0
+httpx==0.28.1
 uvicorn[standard]==0.51.0
 pexpect==4.9.0
 microsandbox==0.7.2

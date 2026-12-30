@@ -565,7 +565,7 @@ class LangGraphKernelImageTests(unittest.TestCase):
         self.assertTrue(terminal_agent._supports_prompt_caching("gpt-6-astra"))
         self.assertTrue(terminal_agent._supports_prompt_caching("gpt-6-sol"))
         self.assertTrue(terminal_agent._supports_prompt_caching("gpt-6.1-sol"))
-        self.assertTrue(terminal_agent._supports_prompt_caching("gpt-6-sol-priority"))
+        self.assertTrue(terminal_agent._supports_prompt_caching("gpt-6.2-sol"))
         message = terminal_agent._cacheable_system_message(
             "stable IDEA instructions", "gpt-6-astra"
         )

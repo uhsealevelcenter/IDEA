@@ -31,8 +31,8 @@ IDEA_AGENT_REASONING_EFFORT = (
     or "medium"
 )
 IDEA_ADVANCED_AGENT_MODEL = (
-    os.getenv("IDEA_ADVANCED_AGENT_MODEL", "gpt-6-sol-priority").strip()
-    or "gpt-6-sol-priority"
+    os.getenv("IDEA_ADVANCED_AGENT_MODEL", "gpt-6.2-sol").strip()
+    or "gpt-6.2-sol"
 )
 IDEA_ADVANCED_REASONING_EFFORT = (
     os.getenv("IDEA_ADVANCED_REASONING_EFFORT", "medium").strip().lower()
@@ -82,10 +82,8 @@ def _env_bool(name: str, default: bool = False) -> bool:
 
 
 # Codex is a delegated coding runtime, not IDEA's primary conversation model.
-# Dedicated values remain supported, but the developer deployment currently
-# reuses the app's external OpenAI-compatible endpoint and credential.
-# TODO(low priority): route Codex through a microVM-reachable LiteLLM endpoint
-# and use a separate, revocable, model-restricted, low-budget virtual key.
+# Give Codex a separate LiteLLM virtual key. The sandbox service relays
+# requests to the private proxy without writing that credential into the VM.
 IDEA_CODEX_ENABLED = _env_bool("IDEA_CODEX_ENABLED", True)
 IDEA_CODEX_MODEL = (
     os.getenv("IDEA_CODEX_MODEL", "gpt-6.1-sol").strip()
@@ -97,12 +95,9 @@ IDEA_CODEX_REASONING_EFFORT = (
 )
 IDEA_CODEX_BASE_URL = (
     os.getenv("IDEA_CODEX_BASE_URL", "").strip()
-    or os.getenv("OPENAI_BASE_URL", "").strip()
+    or "http://litellm:8080/v1"
 ).rstrip("/")
-IDEA_CODEX_API_KEY = (
-    os.getenv("IDEA_CODEX_API_KEY", "").strip()
-    or os.getenv("OPENAI_API_KEY", "").strip()
-)
+IDEA_CODEX_API_KEY = os.getenv("IDEA_CODEX_API_KEY", "").strip()
 IDEA_CODEX_MAX_EVENTS = max(1, min(int(os.getenv("IDEA_CODEX_MAX_EVENTS", "100")), 500))
 IDEA_KERNEL_SCOPE = os.getenv("IDEA_KERNEL_SCOPE", "chat_assistant").strip().lower()
 LANGGRAPH_DATABASE_URL = os.getenv("LANGGRAPH_DATABASE_URL", "").strip()
