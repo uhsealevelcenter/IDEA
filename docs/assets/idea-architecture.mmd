@@ -55,7 +55,7 @@ flowchart TB
     subgraph ModelGateway["6. Model Gateway & Observability"]
         LiteLLM["LiteLLM Proxy (:8080 internal)<br/>• Virtual keys & budget enforcement<br/>• Per-user attribution (email header)<br/>• Route caching & rate limiting"]:::gatewayClass
         Langfuse["Langfuse Tracing (:3000 internal)<br/>• Distributed LLM traces<br/>• Token usage & latency metrics"]:::gatewayClass
-        FoundationModels["Foundation Models<br/>• Primary: gpt-6.1-sol (Responses API)<br/>• Advanced: gpt-6-sol-priority<br/>• Tool Helper: gpt-6-luna"]:::gatewayClass
+        FoundationModels["Foundation Models<br/>• Primary: gpt-6.1-sol (Responses API)<br/>• Advanced: gpt-6.2-sol<br/>• Tool Helper: gpt-6-luna"]:::gatewayClass
     end
 
     subgraph Storage["7. Persistence & Shared Datastores"]

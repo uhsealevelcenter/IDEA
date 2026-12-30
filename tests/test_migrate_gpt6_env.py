@@ -24,7 +24,7 @@ class MigrateGpt6EnvTests(unittest.TestCase):
             migration.migrate(path, migration.MIGRATIONS["langgraph/.env"])
             result = path.read_text()
             self.assertIn("IDEA_AGENT_MODEL=gpt-6.1-sol\n", result)
-            self.assertIn("IDEA_ADVANCED_AGENT_MODEL=gpt-6-sol-priority\n", result)
+            self.assertIn("IDEA_ADVANCED_AGENT_MODEL=gpt-6.2-sol\n", result)
             self.assertIn("IDEA_CODEX_MODEL=gpt-6.1-sol\n", result)
             path.write_text(
                 "IDEA_AGENT_MODEL=custom-deployment\n"

@@ -1,7 +1,7 @@
 # LiteLLM proxy config - see litellm/Dockerfile and docker-compose.yml's
-# `litellm` service. Fronts the same Azure AI Foundry OpenAI-compatible
-# endpoint. IDEA_AGENT_MODEL selects the standard primary model;
-# gpt-6-sol-priority backs the administrator-assignable Advanced variant.
+# `litellm` service. Uses the OpenAI-compatible endpoint in OPENAI_BASE_URL.
+# IDEA_AGENT_MODEL selects the standard primary model;
+# gpt-6.2-sol backs the administrator-assignable Advanced variant.
 
 model_list:
 
@@ -71,10 +71,10 @@ model_list:
     model_info:
       mode: responses
 
-  # Azure deployment name for the priority-processing Advanced agent.
-  - model_name: gpt-6-sol-priority
+  # OpenAI Responses API model for the Advanced agent.
+  - model_name: gpt-6.2-sol
     litellm_params:
-      model: openai/gpt-6-sol-priority
+      model: openai/gpt-6.2-sol
       api_base: os.environ/OPENAI_BASE_URL
       api_key: os.environ/OPENAI_API_KEY
     model_info:

@@ -46,7 +46,7 @@ class ChatRunEventTests(unittest.TestCase):
                 )
 
             kwargs = thread.call_args.kwargs["kwargs"]
-            self.assertEqual(kwargs["model"], "gpt-6-sol-priority")
+            self.assertEqual(kwargs["model"], "gpt-6.2-sol")
             self.assertEqual(kwargs["reasoning_effort"], "medium")
             self.assertTrue(kwargs["use_responses_api"])
 
