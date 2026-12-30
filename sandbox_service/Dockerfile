@@ -62,6 +62,7 @@ RUN python -c 'from microsandbox import _microsandbox; assert _microsandbox.idea
 
 # Copy service code
 COPY msb_sandbox.py .
+COPY codex_gateway.py .
 COPY lifecycle_recovery.py .
 COPY lifecycle_smoke.py .
 COPY offline_catalog_check.py .

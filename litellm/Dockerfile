@@ -1,27 +1,9 @@
-# Upstream LiteLLM images (same registry/tags for both names):
-#   - litellm             — general proxy image
-#   - litellm-database    — proxy built for Postgres-backed mode (virtual keys, spend,
-#                           Prisma/UI tooling pre-baked per upstream). This is NOT a Postgres
-#                           server itself - LITELLM_DATABASE_URL (assembled in
-#                           docker-compose.yml's `litellm` service) still points at the
-#                           existing `db` service's dedicated `litellm` role/schema, see
-#                           litellm/init_litellm_db.sql.
-#
-# You run one container from one base image - not "litellm + litellm-database" as two services.
-#
-# Local build:
-#   docker build -t idea-litellm:local .
-#
-# https://docs.litellm.ai/docs/proxy/deploy — "Deploy with Database" recommends the
-# litellm-database image, which is what's used here.
-ARG LITELLM_IMAGE=litellm-database
-ARG LITELLM_VERSION=v1.101.0
+# The unified upstream image includes Postgres support. Pin the multi-platform
+# image so incident recovery builds use the same upstream bytes on each host.
+ARG LITELLM_IMAGE=ghcr.io/berriai/litellm:v1.116.0@sha256:3da50b8ad7c69c7188b1da1bde3c42f0b60d87abdf4d931a374e916dfc041c31
+FROM ${LITELLM_IMAGE}
 
-FROM ghcr.io/berriai/${LITELLM_IMAGE}:${LITELLM_VERSION}
-
-# ARG is not inherited past FROM; re-declare for LABEL expansion.
 ARG LITELLM_IMAGE
-ARG LITELLM_VERSION
 
 # Set the working directory to /app
 WORKDIR /app
@@ -30,13 +12,15 @@ WORKDIR /app
 ENV LITELLM_MODE="PRODUCTION"
 ENV LITELLM_LOG=INFO
 
-LABEL litellm.upstream-image="ghcr.io/berriai/${LITELLM_IMAGE}"
-LABEL litellm.upstream-tag="${LITELLM_VERSION}"
+LABEL litellm.upstream-image="${LITELLM_IMAGE}"
 
 # Copy the configuration file into the container at /app - also
 # bind-mounted read-only over this in docker-compose.yml so it can be
 # edited without a rebuild.
+USER root
 COPY litellm_config.yaml .
+RUN chmod 0644 /app/litellm_config.yaml
+USER nonroot
 
 # Expose the necessary port
 EXPOSE 8080
