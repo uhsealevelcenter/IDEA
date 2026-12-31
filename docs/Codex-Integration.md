@@ -16,35 +16,27 @@ as Python execution.
 `IDEA_CODEX_MODEL` is independently configurable and defaults to
 `gpt-6.1-sol` with `IDEA_CODEX_REASONING_EFFORT=medium`; changing
 `IDEA_AGENT_MODEL` does not silently reroute Codex.
-During the current developer-only rollout, blank `IDEA_CODEX_BASE_URL` and
-`IDEA_CODEX_API_KEY` values fall back to `OPENAI_BASE_URL` and
-`OPENAI_API_KEY`. This lets Codex use the same external OpenAI-compatible
-endpoint and provider credential as IDEA; it deliberately bypasses LiteLLM
-budgeting and per-user attribution.
+Codex uses a separate LiteLLM virtual key restricted to that model and the
+Responses and model-list routes. The provider API key belongs in
+`litellm/.env`. The Codex tool stays disabled until a dedicated virtual key
+is configured.
 
-TODO (low priority before non-developer rollout): expose a private,
-TLS-protected LiteLLM Responses API address that microVM guests can reach, and
-set the dedicated Codex variables to that URL plus a separate, revocable,
-model-restricted, low-budget virtual key. Docker's `http://litellm:8080`
-service name is only available on the Compose network. Never use the LiteLLM
-master key or IDEA's shared conversation virtual key for Codex.
-
-Whichever credential is selected is absent from the model's tool schema and
-command line. It is passed by LangGraph through the authenticated sandbox API,
-written to a short-lived request file in the VM, exposed to the child process
-through its environment, and removed after the turn.
+During a turn, the sandbox service runs a loopback listener inside the
+microVM and relays requests through the existing microsandbox SDK connection.
+The sandbox service connects to LiteLLM over Docker DNS. The only credential
+written to the guest is a temporary bearer token for that turn's loopback
+listener. The LiteLLM key remains in LangGraph and the sandbox service.
 
 ## Security defaults
 
-- The feature defaults to enabled, but its tool is only registered when a key
-  and guest-reachable base URL are configured. Set
+- The feature defaults to enabled, but its tool is only registered when a
+  dedicated LiteLLM virtual key is configured. Set
   `IDEA_CODEX_ENABLED=false` for an explicit rollback.
 - Delegation fails closed when the sandbox backend is the local host fallback.
 - Only `read-only` and `workspace-write` are accepted; full access is not.
 - The working directory must resolve to `/workspace` or a descendant.
 - Approval mode is `deny_all`; Codex cannot expand its own permissions.
-- Codex's shell environment explicitly filters out `IDEA_CODEX_API_KEY`, so
-  model-generated commands cannot read the credential used by app-server.
+- Codex's shell environment filters out the app-server's temporary relay token.
 - Codex state is stored under `/workspace/.idea/codex` in the user's VM.
 
 ## Deployment
@@ -52,11 +44,20 @@ through its environment, and removed after the turn.
 1. Build and publish `interpreter_kernel/`, which installs
    `openai-codex==0.144.4` and its pinned CLI runtime.
 2. Roll the new guest image out according to `interpreter_kernel/README.md`.
-3. For developer testing, leave the default `IDEA_CODEX_ENABLED=true` and the
-   dedicated endpoint/key blank to reuse the external `OPENAI_*` values.
-4. Before non-developer rollout, provision the restricted virtual key and a
-   guest-reachable LiteLLM URL, then set the dedicated Codex overrides.
-5. Restart LangGraph.
+3. Use a patched LiteLLM deployment with the internal API reachable from the
+   sandbox service and its management API available on the host loopback
+   port. The default internal URL is `http://litellm:8080/v1`. To use a
+   different internal URL, set `CODEX_LITELLM_BASE_URL` in
+   `sandbox_service/.env`.
+4. With LiteLLM running privately, run
+   `python3 deployment/provision_codex_key.py` on that deployment host. It
+   writes the scoped key and matching internal endpoint to `langgraph/.env`
+   without displaying the key. The default allowance is $5 per day. Use
+   `--daily-budget` to set a different allowance. Set
+   `IDEA_CODEX_ENABLED=true` if the deployment has explicitly disabled Codex.
+5. Rebuild the sandbox service and recreate it and LangGraph so they load
+   the relay and its configuration. The relay works with the pinned Codex
+   guest image and does not require recreating workspaces.
 6. Smoke-test a read-only repository summary, a workspace-write edit with a
    focused test, thread resumption, Stop/cancellation, and key redaction in
    service logs and persisted graph actions.

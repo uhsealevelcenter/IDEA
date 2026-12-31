@@ -74,7 +74,8 @@ You can run the interactive setup helper, which generates `.env` files for all s
 
 *(Pass `--force` if you want to overwrite and regenerate existing `.env` files).*
 
-After running the script, simply fill in your `OPENAI_API_KEY` and `OPENAI_BASE_URL` in `langgraph/.env` and `litellm/.env`.
+For normal inference and PaperQA, set `OPENAI_API_KEY` and `OPENAI_BASE_URL` in `litellm/.env`.
+LangGraph uses its scoped LiteLLM virtual key for those requests.
 
 ---
 
@@ -106,23 +107,20 @@ cp openwebui/.env.example openwebui/.env
 - `NGINX_PORT_HTTP`: HTTP host address and port (Compose default: `127.0.0.1:80`). Managed deployments set `80` for public HTTP.
 - `NGINX_PORT_HTTPS`: HTTPS host port (set to `443:443` in production; leave empty for HTTP-only).
 - `NGINX_HTTPS_CONF`: Path to HTTPS config file (set to `./nginx/nginx-https-prod.conf` on prod; `/dev/null` on dev/staging).
-- `NGINX_TEST_LOCATIONS_CONF`: Optional shared LiteLLM subpath route (enabled for `next-dev` and `staging`).
+- `NGINX_TEST_LOCATIONS_CONF`: Shared LiteLLM ingress policy for `next-dev` and `staging`.
 - `CERTBOT_CONF_DIR`: Mount path for Let's Encrypt certificates (`./certbot/conf`).
 - `CERTBOT_WWW_DIR`: Mount path for Certbot HTTP-01 renewal challenges (`./certbot/www`).
 
-In `next-dev` and `staging`, LiteLLM's UI/API is available through Nginx at
-`http://<VM-IP>/litellm/` and its UI at `http://<VM-IP>/litellm/ui/`; the same
-routes work through each environment's hostname. Nginx removes the `/litellm`
-prefix before forwarding requests, and LiteLLM generates links using that
-prefix. LiteLLM's host port is bound to VM-localhost, not the VM's network
-interfaces. The route applies the existing `per_ip` zone at 20 requests/second,
-allowing a burst of 5 before returning HTTP 429.
+LiteLLM's host port is bound to loopback. Use Docker DNS for service requests
+and an SSH tunnel for remote administration. The public LiteLLM hostname in
+production and the `/litellm` paths in `next-dev` and staging return HTTP 403.
+See [LiteLLM access and incident recovery](litellm-https.md).
 
-#### 4. `langgraph/.env` (LangGraph Agent Runtime)
+#### 3. `langgraph/.env` (LangGraph Agent Runtime)
 - `IDEA_AGENT_MODEL`: Primary conversational model identifier (e.g. `gpt-6.1-sol`).
 - `IDEA_AGENT_REASONING_EFFORT`: Reasoning depth/effort for the agent model (`low`, `medium`, `high`).
 - `IDEA_TOOL_MODEL`: Auxiliary model used for sub-agent tool evaluation.
-- `IDEA_ADVANCED_AGENT_MODEL`: Model used for advanced agent tasks using the Responses API (e.g. `gpt-6-sol-priority`).
+- `IDEA_ADVANCED_AGENT_MODEL`: Model used for advanced agent tasks using the Responses API (e.g. `gpt-6.2-sol`).
 - `IDEA_ADVANCED_REASONING_EFFORT`: Reasoning depth for the advanced agent model.
 - `IDEA_MODEL_REQUEST_TIMEOUT_SECONDS`: Maximum request timeout for model completions.
 - `IDEA_MODEL_MAX_RETRIES`: Number of retry attempts for failed model requests.
@@ -145,15 +143,16 @@ allowing a burst of 5 before returning HTTP 429.
 - `PQA_MAX_PDF_BYTES`: Maximum document size limit for PaperQA (default: 1 GB).
 - `SEMANTIC_SCHOLAR_API_KEY`: API key for PaperQA academic search (optional).
 
-GPT-6 requests require LiteLLM 1.101.0 or newer in both the LangGraph
-Python environment and the LiteLLM proxy image. Keep their pinned versions
-aligned so PaperQA can send Luna's `reasoning_effort=none` together with its
-Chat Completions tool calls and temperature setting.
+GPT-6 requests require LiteLLM 1.101.0 or newer. The LangGraph Python SDK and
+proxy image have separate pins. When updating either, verify that PaperQA can
+send Luna's `reasoning_effort=none` alongside its Chat Completions tool calls
+and temperature setting on a deployment with a working provider.
 
 #### 4. `sandbox_service/.env` (MicroVM Execution Sandbox)
 - `KVM_DEVICE_PATH`: Host virtualization device. **Notice: Microsandbox microVMs require hardware `/dev/kvm` support on Linux (e.g. Jetstream2). On macOS or Windows, leave this as `/dev/null`, and the service will automatically fall back to the safe local terminal backend.**
 - `SANDBOX_BACKEND`: Sandbox mode (`auto`, `microsandbox`, or `local`).
-- `SANDBOX_CPUS` / `SANDBOX_MEMORY_MB` / `SANDBOX_DISK_MB`: Hardware resource limits allocated per microVM (overridden per environment via `deployment/config.yaml`).
+- `SANDBOX_CPUS` / `SANDBOX_MEMORY_MB` / `SANDBOX_DISK_MB` configure new regular microVMs. The [deployment profiles](config.yaml) set workspace disks to 4 GiB in local `dev`, 12 GiB in `next-dev`, 10 GiB in `staging`, and 25 GiB in `prod`. Disk settings use MiB. See [workspace limits and disk expansion](../docs/Microsandbox-Limits-Handoff.md) for existing workspaces.
+- `SANDBOX_INTEGRATION_DISK_MB` overrides the public integration disk allocation. A blank value uses the regular size up to 10 GiB. Match any override to `IDEA_INTEGRATION_VM_DISK_MIB` in `langgraph/.env`.
 - `SANDBOX_IMAGE`: OCI container image booted for user sessions (`ghcr.io/uhsealevelcenter/idea-oi-kernel:research-2026.08.17-2`).
 - `GHCR_USERNAME` / `GHCR_PAT`: GitHub Container Registry credentials if pulling private sandbox images.
 - `INTERNAL_SERVICE_TOKEN`: Must match the `INTERNAL_SERVICE_TOKEN` set in `langgraph/.env`.
@@ -183,6 +182,7 @@ Chat Completions tool calls and temperature setting.
 - `ENABLE_CONTEXT_COMPACTION`: Automatically compacts long chat histories to prevent context overflow.
 - `CONTEXT_COMPACTION_TOKEN_THRESHOLD`: Token count that triggers chat compaction (e.g. `136000`).
 - `OPENWEBUI_LITELLM_BASE_URL`: Internal URL to reach the LiteLLM proxy (`http://litellm:8080/v1`).
+- `OPENWEBUI_LITELLM_API_KEY`: Optional scoped virtual key for the Open WebUI task model. Deployment falls back to LangGraph's `LITELLM_VIRTUAL_KEY`.
 - `WEBUI_ADMIN_EMAIL` / `WEBUI_ADMIN_PASSWORD`: Admin user credentials used by automated post-deployment scripts.
 - `OPENWEBUI_API_KEY`: Static admin API key for API-driven administration.
 

@@ -1,3 +1,5 @@
+import os
+import runpy
 import sys
 import types
 import unittest
@@ -51,6 +53,22 @@ class IntegrationSandboxTests(unittest.TestCase):
                 registry._get_terminal(SANDBOX)
         self.assertEqual(raised.exception.code, "isolation_unavailable")
         local_terminal.assert_not_called()
+
+    def test_integration_disk_defaults_remain_within_the_public_reservation(self):
+        for regular_mib, override, expected_mib in (
+            (4096, "", 4096),
+            (10240, "", 10240),
+            (12288, "", 10240),
+            (25600, "", 10240),
+            (25600, "8192", 8192),
+        ):
+            with (
+                self.subTest(regular_mib=regular_mib, override=override),
+                patch("msb_sandbox.DEFAULT_DISK_MB", regular_mib),
+                patch.dict(os.environ, {"SANDBOX_INTEGRATION_DISK_MB": override}),
+            ):
+                settings = runpy.run_path(registry.__file__)
+                self.assertEqual(settings["INTEGRATION_DISK_MB"], expected_mib)
 
     def test_boot_requires_a_lifecycle_reservation(self):
         with (

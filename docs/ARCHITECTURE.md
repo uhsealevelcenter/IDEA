@@ -76,7 +76,7 @@ flowchart TB
     subgraph ModelGateway["6. Model Gateway & Observability"]
         LiteLLM["LiteLLM Proxy (:8080 internal)<br/>• Virtual keys & budget enforcement<br/>• Per-user attribution (email header)<br/>• Route caching & rate limiting"]:::gatewayClass
         Langfuse["Langfuse Tracing (:3000 internal)<br/>• Distributed LLM traces<br/>• Token usage & latency metrics"]:::gatewayClass
-        FoundationModels["Foundation Models<br/>• Primary: gpt-6.1-sol (Responses API)<br/>• Advanced: gpt-6-sol-priority<br/>• Tool Helper: gpt-6-luna"]:::gatewayClass
+        FoundationModels["Foundation Models<br/>• Primary: gpt-6.1-sol (Responses API)<br/>• Advanced: gpt-6.2-sol<br/>• Tool Helper: gpt-6-luna"]:::gatewayClass
     end
 
     subgraph Storage["7. Persistence & Shared Datastores"]
@@ -212,7 +212,7 @@ User code execution never runs in the LangGraph container. All commands, Python 
   - Acts as the central AI gateway for all LLM calls.
   - Enforces per-user budget tracking and attribution via `LITELLM_END_USER_HEADER` (forwarding user emails).
   - Handles routing, rate limiting, and virtual key authorization.
-  - Configured with `gpt-6.1-sol` (primary model with medium reasoning effort using the Responses API), `gpt-6-sol-priority` (advanced model), and `gpt-6-luna` (lightweight helper model for search and classification).
+  - Configured with `gpt-6.1-sol` (primary model with medium reasoning effort using the Responses API), `gpt-6.2-sol` (advanced model), and `gpt-6-luna` (lightweight helper model for search and classification).
 - **Langfuse Tracing (`idea_langfuse`, port `3050` internally):**
   - Captures distributed traces for every LLM completion.
   - Records prompt tokens, completion tokens, latency, cost attribution, and reasoning step traces.

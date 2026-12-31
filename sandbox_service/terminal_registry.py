@@ -64,7 +64,11 @@ def _optional_int_env(name: str, default):
 
 INTEGRATION_CPUS = _optional_int_env("SANDBOX_INTEGRATION_CPUS", DEFAULT_CPUS)
 INTEGRATION_MEMORY_MB = _optional_int_env("SANDBOX_INTEGRATION_MEMORY_MB", DEFAULT_MEMORY_MB)
-INTEGRATION_DISK_MB = _optional_int_env("SANDBOX_INTEGRATION_DISK_MB", DEFAULT_DISK_MB)
+# Keep the public default within its 10 GiB admission reservation when the
+# regular user workspace is larger. Local dev can still use smaller disks.
+INTEGRATION_DISK_MB = _optional_int_env(
+    "SANDBOX_INTEGRATION_DISK_MB", min(DEFAULT_DISK_MB, 10240)
+)
 INTEGRATION_IDLE_TIMEOUT = _optional_int_env(
     "SANDBOX_INTEGRATION_IDLE_TIMEOUT_SECONDS", DEFAULT_IDLE_TIMEOUT
 )

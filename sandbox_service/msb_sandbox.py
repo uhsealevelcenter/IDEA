@@ -697,27 +697,44 @@ class MicrosandboxTerminal:
             return False
 
     def run_codex(self, request: dict) -> dict:
-        """Run the guest Codex SDK bridge using a credential-safe request file."""
+        """Run Codex with a private, model-scoped relay to LiteLLM."""
         request_path = f"/tmp/.idea_codex_request_{uuid.uuid4().hex}.json"
         run_id = str(request.get("run_id", ""))
         cancel_path = (
             f"/tmp/.idea_codex_cancel_{self._safe_run_id(run_id)}" if run_id else ""
         )
-        try:
-            data = json.dumps(request).encode("utf-8")
-            self._exec(lambda: self._sandbox.fs.write(request_path, data))
-            self._exec(
-                lambda: self._sandbox.shell(
-                    f"chmod 600 -- {shlex.quote(request_path)}"
-                )
-            )
-            output = self._exec(
-                lambda: self._sandbox.shell(
+        endpoint = os.getenv("CODEX_LITELLM_BASE_URL", "http://litellm:8080/v1").rstrip("/")
+        timeout = self._exec_timeout(str(request.get("task", "")))
+        if not request.get("api_key") or request.get("base_url", "").rstrip("/") != endpoint:
+            return {
+                "ok": False,
+                "status": "failed",
+                "error": "Codex requires the private LiteLLM configuration.",
+                "events": [],
+            }
+
+        async def delegate():
+            from codex_gateway import codex_gateway
+
+            sandbox = self._sandbox
+            async with codex_gateway(
+                sandbox, base_url=endpoint, api_key=request["api_key"],
+                model=request["model"], timeout=timeout,
+            ) as (base_url, token):
+                payload = dict(request, base_url=base_url, api_key=token)
+                await sandbox.fs.write(request_path, json.dumps(payload).encode("utf-8"))
+                await sandbox.shell(f"chmod 600 -- {shlex.quote(request_path)}")
+                return await sandbox.shell(
                     f"python3 {shlex.quote(CODEX_RUNNER_PATH)} "
-                    f"--request-file {shlex.quote(request_path)}"
-                ),
-                timeout=self._exec_timeout(str(request.get("task", ""))),
-            )
+                    f"--request-file {shlex.quote(request_path)}",
+                    timeout=timeout,
+                )
+
+        try:
+            # Reconnect an idle VM before delegation. Never retry a submitted
+            # turn automatically because it may already have changed files.
+            self._exec(lambda: self._sandbox.shell("true"))
+            output = self._run(delegate, timeout=timeout + 20)
             text = (output.stdout_text or "").strip()
             try:
                 return json.loads(text)

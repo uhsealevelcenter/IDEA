@@ -1,5 +1,7 @@
 import importlib.util
 import asyncio
+import base64
+from contextlib import asynccontextmanager
 import json
 import sys
 import tempfile
@@ -30,8 +32,10 @@ except ModuleNotFoundError:
     sys.modules["pexpect"] = pexpect_stub
 
 from tools import persistent_terminal  # noqa: E402
+from codex_gateway import relay_request, serve_relay  # noqa: E402
 import terminal_registry  # noqa: E402
 from msb_sandbox import MicrosandboxTerminal  # noqa: E402
+import httpx  # noqa: E402
 
 
 class CodexIntegrationTests(unittest.TestCase):
@@ -176,7 +180,7 @@ class CodexIntegrationTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertIn("microsandbox", result["error"])
 
-    def test_guest_command_line_does_not_contain_api_key(self):
+    def test_guest_receives_only_the_turn_local_relay_token(self):
         terminal = MicrosandboxTerminal.__new__(MicrosandboxTerminal)
         output = SimpleNamespace(
             stdout_text=json.dumps({"ok": True, "thread_id": "thread-1"}),
@@ -184,22 +188,78 @@ class CodexIntegrationTests(unittest.TestCase):
             exit_code=0,
         )
         terminal._sandbox = SimpleNamespace(
-            fs=SimpleNamespace(write=Mock()),
-            shell=Mock(return_value=output),
+            fs=SimpleNamespace(write=unittest.mock.AsyncMock()),
+            shell=unittest.mock.AsyncMock(return_value=output),
         )
-        terminal._exec = Mock(side_effect=lambda operation, timeout=None: operation())
+        terminal._exec = Mock(side_effect=lambda operation, timeout=None: asyncio.run(operation()))
+        terminal._run = terminal._exec
         terminal._exec_timeout = Mock(return_value=30.0)
 
-        result = terminal.run_codex({
-            "task": "review",
-            "run_id": "run-1",
-            "api_key": "scoped-secret",
-        })
+        @asynccontextmanager
+        async def gateway(_sandbox, **kwargs):
+            self.assertEqual(kwargs["api_key"], "scoped-secret")
+            yield "http://127.0.0.1:3210/v1", "relay-only"
+
+        with patch("codex_gateway.codex_gateway", gateway):
+            result = terminal.run_codex({
+                "task": "review",
+                "run_id": "run-1",
+                "model": "codex-test",
+                "base_url": "http://litellm:8080/v1",
+                "api_key": "scoped-secret",
+            })
 
         self.assertTrue(result["ok"])
         commands = [call.args[0] for call in terminal._sandbox.shell.call_args_list]
         self.assertTrue(any("codex_runner.py" in command for command in commands))
         self.assertTrue(all("scoped-secret" not in command for command in commands))
+        payload = json.loads(terminal._sandbox.fs.write.call_args.args[1])
+        self.assertEqual(payload["api_key"], "relay-only")
+        self.assertEqual(payload["base_url"], "http://127.0.0.1:3210/v1")
+
+    def test_relay_rejects_requests_outside_the_configured_model_and_routes(self):
+        for path, body in [
+            ("/v1/chat/completions", {"model": "codex-test"}),
+            ("/v1/responses", {"model": "other"}),
+            ("/v1/responses", {"model": "codex-test", "api_base": "https://unexpected.example"}),
+        ]:
+            with self.subTest(path=path, body=body), self.assertRaises(ValueError):
+                relay_request({
+                    "method": "POST",
+                    "path": path,
+                    "body": base64.b64encode(json.dumps(body).encode()).decode(),
+                }, "codex-test")
+
+    def test_relay_streams_responses_with_the_server_side_key(self):
+        body = b'{"model":"codex-test","input":"hello","stream":true}'
+        sink = unittest.mock.AsyncMock()
+
+        async def frames():
+            yield {
+                "method": "POST",
+                "path": "/v1/responses",
+                "body": base64.b64encode(body).decode(),
+            }
+
+        def upstream(request):
+            self.assertEqual(str(request.url), "http://litellm:8080/v1/responses")
+            self.assertEqual(request.headers["Authorization"], "Bearer scoped-secret")
+            self.assertEqual(request.content, body)
+            return httpx.Response(200, headers={"Content-Type": "text/event-stream"}, content=b"data: sample\n\n")
+
+        async def relay():
+            async with httpx.AsyncClient(
+                base_url="http://litellm:8080/v1/",
+                headers={"Authorization": "Bearer scoped-secret"},
+                transport=httpx.MockTransport(upstream),
+            ) as client:
+                await serve_relay(frames(), sink, client, "codex-test")
+
+        asyncio.run(relay())
+        sent = [json.loads(call.args[0]) for call in sink.write.await_args_list]
+        self.assertEqual(sent[0], {"status": 200, "content_type": "text/event-stream"})
+        self.assertEqual(base64.b64decode(sent[1]["data"]), b"data: sample\n\n")
+        self.assertEqual(sent[2], {"done": True})
 
 
 if __name__ == "__main__":
